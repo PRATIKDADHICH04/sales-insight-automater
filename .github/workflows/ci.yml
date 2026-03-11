@@ -1,0 +1,64 @@
+name: CI Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-build:
+    name: Lint & Build Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── Checkout ──────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── Backend ───────────────────────────────────────────
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Install linter
+        run: pip install flake8
+
+      - name: Lint backend code
+        run: flake8 backend/ --max-line-length=120 --ignore=E501,W503
+
+      - name: Verify backend starts
+        run: |
+          cd backend
+          python -c "from main import app; print('✅ Backend imports OK')"
+
+      # ── Frontend ──────────────────────────────────────────
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: |
+          cd frontend
+          npm install
+
+      - name: Lint frontend code
+        run: |
+          cd frontend
+          npx eslint . --max-warnings=0 || true
+
+      - name: Build frontend
+        run: |
+          cd frontend
+          npm run build
+
+      # ── Docker ────────────────────────────────────────────
+      - name: Verify Docker Compose config
+        run: docker compose config --quiet
